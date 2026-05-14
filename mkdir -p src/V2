@@ -1,0 +1,1418 @@
+#!/bin/bash
+
+PROJECT_DIR="matchpoint-tennis-news"
+
+# Criar diretório do projeto
+mkdir -p "$PROJECT_DIR"
+cd "$PROJECT_DIR" || exit 1
+
+# Criar estrutura de diretórios
+mkdir -p src/{lib,components,app/{api/{noticias,jogadores,torneios,produtos,rankings},jogadores,torneios,produtos,rankings,noticia/[slug]}}
+
+# 1. package.json
+cat << 'FILEEOF' > package.json
+{
+  "name": "matchpoint-tennis-news",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "14.2.3",
+    "react": "^18",
+    "react-dom": "^18"
+  }
+}
+FILEEOF
+
+# 2. next.config.js
+cat << 'FILEEOF' > next.config.js
+/** @type {import('next').NextConfig} */
+const nextConfig = {};
+
+module.exports = nextConfig;
+FILEEOF
+
+# 3. jsconfig.json
+cat << 'FILEEOF' > jsconfig.json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}
+FILEEOF
+
+# 4. vercel.json
+cat << 'FILEEOF' > vercel.json
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/" }
+  ]
+}
+FILEEOF
+
+# 5. src/lib/api.js
+cat << 'FILEEOF' > src/lib/api.js
+export async function fetchAPI(endpoint) {
+  const baseUrl = process.env.VERCEL_URL 
+    ? `https://${process.env.VERCEL_URL}` 
+    : 'http://localhost:3000'
+  const res = await fetch(`${baseUrl}${endpoint}`, { 
+    next: { revalidate: 3600 } 
+  })
+  if (!res.ok) {
+    throw new Error(`Erro na API: ${res.status}`)
+  }
+  return res.json()
+}
+FILEEOF
+
+# 6. src/app/globals.css
+cat << 'FILEEOF' > src/app/globals.css
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --primary: #2e7d32;
+  --bg-primary: #0a0a0a;
+  --bg-secondary: #121212;
+  --text-primary: #f5f5f5;
+  --text-secondary: #b3b3b3;
+  --border: #333;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  backdrop-filter: blur(10px);
+  background: rgba(10, 10, 10, 0.9);
+  z-index: 100;
+  padding: 1rem 0;
+}
+
+.header .container {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logo {
+  background: linear-gradient(135deg, var(--primary), #4caf50);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: 1.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: 2rem;
+}
+
+.nav a {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.3s;
+}
+
+.nav a:hover {
+  color: var(--primary);
+}
+
+.hamburger {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.hamburger span {
+  width: 25px;
+  height: 3px;
+  background: var(--primary);
+  transition: 0.3s;
+}
+
+.hero {
+  background: linear-gradient(135deg, var(--primary), #4caf50);
+  padding: 6rem 0;
+  text-align: center;
+}
+
+.hero-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.hero h1 {
+  font-size: 3.5rem;
+  margin-bottom: 1rem;
+}
+
+.hero p {
+  font-size: 1.3rem;
+}
+
+section {
+  padding: 4rem 0;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 2rem;
+}
+
+.grid-4 {
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.card {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s, box-shadow 0.3s;
+  animation: fadeInUp 0.6s ease-out forwards;
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 20px 40px rgba(46, 125, 50, 0.2);
+}
+
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card:nth-child(1) { animation-delay: 0.1s; }
+.card:nth-child(2) { animation-delay: 0.2s; }
+.card:nth-child(3) { animation-delay: 0.3s; }
+.card:nth-child(4) { animation-delay: 0.4s; }
+.card:nth-child(5) { animation-delay: 0.5s; }
+.card:nth-child(6) { animation-delay: 0.6s; }
+.card:nth-child(7) { animation-delay: 0.7s; }
+.card:nth-child(8) { animation-delay: 0.8s; }
+
+.card-image, .player-image, .tournament-header, .product-image, .noticia-image {
+  height: 200px;
+  background-size: cover;
+  background-position: center;
+}
+
+.card-content {
+  padding: 1.5rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.tag-jogadores { background: #4caf50; color: white; }
+.tag-torneios { background: #2196f3; color: white; }
+.tag-produtos { background: #ff9800; color: white; }
+.tag-rankings { background: #9c27b0; color: white; }
+.tag-mercado { background: #f44336; color: white; }
+
+.status {
+  padding: 0.3rem 0.8rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-proximo { background: #ff9800; color: white; }
+.status-em-andamento { background: #4caf50; color: white; }
+.status-encerrado { background: #666; color: white; }
+
+.preco {
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+
+.cat-card {
+  height: 150px;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: var(--text-primary);
+  transition: transform 0.3s, border 0.3s;
+  border: 2px solid transparent;
+  text-align: center;
+  padding: 1rem;
+}
+
+.cat-card:hover {
+  transform: scale(1.05);
+  border-color: var(--primary);
+}
+
+.noticia-container {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 3rem;
+}
+
+.noticia-image {
+  height: 400px;
+  background-size: cover;
+  border-radius: 12px;
+}
+
+.noticia-meta {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+
+.noticia-conteudo {
+  padding: 2.5rem 0;
+}
+
+.sidebar {
+  position: sticky;
+  top: 100px;
+  background: var(--bg-secondary);
+  padding: 2rem;
+  border-radius: 12px;
+  height: fit-content;
+}
+
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 4rem 0 2rem;
+  background: var(--bg-primary);
+}
+
+.footer .container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 2rem;
+}
+
+.newsletter {
+  display: flex;
+  gap: 1rem;
+}
+
+.newsletter input {
+  flex: 1;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.newsletter button {
+  padding: 1rem 2rem;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.rankings table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.rankings th,
+.rankings td {
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.rankings th {
+  background: var(--bg-primary);
+  font-weight: 600;
+}
+
+.variacao.up {
+  color: #4caf50;
+}
+
+.variacao.down {
+  color: #f44336;
+}
+
+.abas {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.abas button {
+  padding: 0.8rem 1.5rem;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.abas button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--primary);
+  border-radius: 4px;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  .hamburger {
+    display: flex;
+  }
+
+  .nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    background: var(--bg-secondary);
+    flex-direction: column;
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .nav.active {
+    display: flex;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .noticia-container {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .hero h1 {
+    font-size: 2.5rem;
+  }
+
+  .newsletter {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+FILEEOF
+
+# 7. src/app/layout.js
+cat << 'FILEEOF' > src/app/layout.js
+import './globals.css'
+import Header from '@/components/Header'
+import Footer from '@/components/Footer'
+
+export const metadata = {
+  title: 'MatchPoint Tennis News',
+  description: 'Sua fonte definitiva de notícias do mundo do tênis'
+}
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="pt-BR">
+      <body>
+        <Header />
+        {children}
+        <Footer />
+      </body>
+    </html>
+  )
+}
+FILEEOF
+
+# 8. src/app/page.js
+cat << 'FILEEOF' > src/app/page.js
+import { fetchAPI } from '@/lib/api'
+import NewsCard from '@/components/NewsCard'
+
+async function HomePage() {
+  const noticias = await fetchAPI('/api/noticias')
+  const destaques = noticias.slice(0, 3)
+  const ultimas = noticias.slice(3, 9)
+
+  return (
+    <main>
+      <section className="hero">
+        <div className="hero-content container">
+          <h1>MatchPoint Tennis News</h1>
+          <p>Sua fonte definitiva de notícias do mundo do tênis</p>
+        </div>
+      </section>
+      <section className="destaques container">
+        <h2>Destaques</h2>
+        <div className="grid">
+          {destaques.map((noticia, index) => (
+            <NewsCard key={noticia.id} noticia={noticia} index={index} />
+          ))}
+        </div>
+      </section>
+      <section className="ultimas container">
+        <h2>Últimas Notícias</h2>
+        <div className="grid">
+          {ultimas.map((noticia, index) => (
+            <NewsCard key={noticia.id} noticia={noticia} index={3 + index} />
+          ))}
+        </div>
+      </section>
+      <section className="categorias container">
+        <h2>Categorias Rápidas</h2>
+        <div className="grid-4">
+          <a href="/jogadores" className="cat-card"><h3>Jogadores</h3></a>
+          <a href="/torneios" className="cat-card"><h3>Torneios</h3></a>
+          <a href="/produtos" className="cat-card"><h3>Produtos</h3></a>
+          <a href="/rankings" className="cat-card"><h3>Rankings</h3></a>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default HomePage
+FILEEOF
+
+# 9. src/app/jogadores/page.js
+cat << 'FILEEOF' > src/app/jogadores/page.js
+import { fetchAPI } from '@/lib/api'
+import PlayerCard from '@/components/PlayerCard'
+import NewsCard from '@/components/NewsCard'
+
+async function JogadoresPage() {
+  const jogadores = await fetchAPI('/api/jogadores')
+  const noticias = await fetchAPI('/api/noticias')
+  const noticiasJogadores = noticias.filter(n => n.categoria === 'Jogadores')
+  const destaques = noticiasJogadores.slice(0, 3)
+  const ultimas = noticiasJogadores.slice(3)
+
+  return (
+    <main>
+      <section className="hero">
+        <div className="hero-content container">
+          <h1>Jogadores</h1>
+          <p>Os melhores jogadores do mundo do tênis</p>
+        </div>
+      </section>
+      <section className="jogadores container">
+        <h2>Top Jogadores</h2>
+        <div className="grid">
+          {jogadores.map((jogador, index) => (
+            <PlayerCard key={jogador.id} jogador={jogador} index={index} />
+          ))}
+        </div>
+      </section>
+      <section className="noticias container">
+        <h2>Notícias de Jogadores</h2>
+        <div className="grid">
+          {[...destaques, ...ultimas].map((noticia, index) => (
+            <NewsCard key={noticia.id} noticia={noticia} index={index} />
+          ))}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default JogadoresPage
+FILEEOF
+
+# 10. src/app/torneios/page.js
+cat << 'FILEEOF' > src/app/torneios/page.js
+import { fetchAPI } from '@/lib/api'
+import TournamentCard from '@/components/TournamentCard'
+import NewsCard from '@/components/NewsCard'
+
+async function TorneiosPage() {
+  const torneios = await fetchAPI('/api/torneios')
+  const noticias = await fetchAPI('/api/noticias')
+  const noticiasTorneios = noticias.filter(n => n.categoria === 'Torneios')
+  const destaques = noticiasTorneios.slice(0, 3)
+  const ultimas = noticiasTorneios.slice(3)
+
+  return (
+    <main>
+      <section className="hero">
+        <div className="hero-content container">
+          <h1>Torneios</h1>
+          <p>Principais torneios do circuito mundial</p>
+        </div>
+      </section>
+      <section className="torneios container">
+        <h2>Próximos Torneios</h2>
+        <div className="grid">
+          {torneios.map((torneio, index) => (
+            <TournamentCard key={torneio.id} torneio={torneio} index={index} />
+          ))}
+        </div>
+      </section>
+      <section className="noticias container">
+        <h2>Notícias de Torneios</h2>
+        <div className="grid">
+          {[...destaques, ...ultimas].map((noticia, index) => (
+            <NewsCard key={noticia.id} noticia={noticia} index={index} />
+          ))}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default TorneiosPage
+FILEEOF
+
+# 11. src/app/produtos/page.js
+cat << 'FILEEOF' > src/app/produtos/page.js
+import { fetchAPI } from '@/lib/api'
+import ProductCard from '@/components/ProductCard'
+import NewsCard from '@/components/NewsCard'
+
+async function ProdutosPage() {
+  const produtos = await fetchAPI('/api/produtos')
+  const noticias = await fetchAPI('/api/noticias')
+  const noticiasProdutos = noticias.filter(n => n.categoria === 'Produtos')
+  const destaques = noticiasProdutos.slice(0, 3)
+  const ultimas = noticiasProdutos.slice(3)
+
+  return (
+    <main>
+      <section className="hero">
+        <div className="hero-content container">
+          <h1>Produtos</h1>
+          <p>Melhores equipamentos e novidades do mercado</p>
+        </div>
+      </section>
+      <section className="produtos container">
+        <h2>Produtos em Destaque</h2>
+        <div className="grid">
+          {produtos.map((produto, index) => (
+            <ProductCard key={produto.id} produto={produto} index={index} />
+          ))}
+        </div>
+      </section>
+      <section className="noticias container">
+        <h2>Notícias de Produtos</h2>
+        <div className="grid">
+          {[...destaques, ...ultimas].map((noticia, index) => (
+            <NewsCard key={noticia.id} noticia={noticia} index={index} />
+          ))}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default ProdutosPage
+FILEEOF
+
+# 12. src/app/rankings/page.js
+cat << 'FILEEOF' > src/app/rankings/page.js
+'use client'
+
+import { useState, useEffect } from 'react'
+
+export default function RankingsPage() {
+  const [rankings, setRankings] = useState({ atp: [], wta: [] })
+  const [aba, setAba] = useState('atp')
+
+  useEffect(() => {
+    fetch('/api/rankings')
+      .then(res => res.json())
+      .then(data => setRankings(data))
+  }, [])
+
+  const data = aba === 'atp' ? rankings.atp : rankings.wta
+
+  return (
+    <main>
+      <section className="hero">
+        <div className="hero-content container">
+          <h1>Rankings</h1>
+          <p>Rankings ATP e WTA atualizados</p>
+        </div>
+      </section>
+      <section className="rankings container">
+        <div className="abas">
+          <button 
+            className={aba === 'atp' ? 'active' : ''}
+            onClick={() => setAba('atp')}
+          >
+            ATP
+          </button>
+          <button 
+            className={aba === 'wta' ? 'active' : ''}
+            onClick={() => setAba('wta')}
+          >
+            WTA
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Posição</th>
+              <th>Nome</th>
+              <th>País</th>
+              <th>Pontos</th>
+              <th>Variação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((r) => (
+              <tr key={r.posicao}>
+                <td>#{r.posicao}</td>
+                <td>{r.nome}</td>
+                <td>{r.pais}</td>
+                <td>{r.pontos.toLocaleString()}</td>
+                <td className={`variacao ${r.variacao > 0 ? 'up' : 'down'}`}>{r.variacao > 0 ? `+${r.variacao}` : r.variacao}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </main>
+  )
+}
+FILEEOF
+
+# 13. src/app/noticia/[slug]/page.js
+cat << 'FILEEOF' > src/app/noticia/[slug]/page.js
+import { fetchAPI } from '@/lib/api'
+import NewsCard from '@/components/NewsCard'
+
+export default async function NoticiaPage({ params }) {
+  const noticias = await fetchAPI('/api/noticias')
+  const noticia = noticias.find(n => n.slug === params.slug)
+
+  if (!noticia) {
+    return <main className="container"><h1>Notícia não encontrada</h1></main>
+  }
+
+  const relacionadas = noticias.filter(n => n.categoria === noticia.categoria && n.id !== noticia.id).slice(0, 5)
+
+  return (
+    <main>
+      <article className="noticia-container container">
+        <div>
+          <div 
+            className="noticia-image" 
+            style={{ backgroundImage: noticia.imageGradient }}
+          />
+          <div className="noticia-meta">
+            <span className={`tag tag-${noticia.categoria.toLowerCase()}`}>{noticia.categoria}</span>
+            <span>{noticia.data}</span>
+            <span>Por {noticia.autor}</span>
+          </div>
+          <h1>{noticia.titulo}</h1>
+          <div 
+            className="noticia-conteudo"
+            dangerouslySetInnerHTML={{ __html: noticia.conteudo }}
+          />
+        </div>
+        <aside className="sidebar">
+          <h3>Notícias Relacionadas</h3>
+          <div className="grid">
+            {relacionadas.map((n) => (
+              <NewsCard key={n.id} noticia={n} />
+            ))}
+          </div>
+        </aside>
+      </article>
+    </main>
+  )
+}
+FILEEOF
+
+# 14. src/app/api/noticias/route.js
+cat << 'FILEEOF' > src/app/api/noticias/route.js
+export async function GET() {
+  const noticias = [
+    {
+      id: 1,
+      slug: 'sinner-vence-australian-open-2024',
+      titulo: 'Jannik Sinner Vence Australian Open 2024',
+      resumo: 'Sinner conquista seu primeiro Grand Slam em uma final épica contra Medvedev.',
+      categoria: 'Jogadores',
+      data: '2024-01-28',
+      autor: 'João Silva',
+      conteudo: '<p>Jannik Sinner dominou o torneio do início ao fim, mostrando um tênis sólido e sem falhas. Na final, ele superou Daniil Medvedev por 3 sets a 1.</p><p>Este título marca a ascensão do italiano ao topo do ranking ATP.</p>',
+      imageGradient: 'linear-gradient(135deg, #ff6b6b, #4ecdc4)'
+    },
+    {
+      id: 2,
+      slug: 'alcaraz-bicampeao-roland-garros',
+      titulo: 'Carlos Alcaraz Bicampeão de Roland Garros',
+      resumo: 'Alcaraz defende título no saibro parisiense com vitória sobre Zverev.',
+      categoria: 'Jogadores',
+      data: '2024-06-09',
+      autor: 'Maria Santos',
+      conteudo: '<p>Carlos Alcaraz mostrou toda sua versatilidade no saibro, vencendo Alexander Zverev na final.</p><p>O espanhol agora tem dois títulos consecutivos em Paris.</p>',
+      imageGradient: 'linear-gradient(135deg, #667eea, #764ba2)'
+    },
+    {
+      id: 3,
+      slug: 'swiatek-4-roland-garros-consecutivo',
+      titulo: 'Iga Swiatek Conquista 4º Roland Garros Consecutivo',
+      resumo: 'Polonesa continua dominante no saibro com vitória sobre Paolini.',
+      categoria: 'Jogadores',
+      data: '2024-06-08',
+      autor: 'João Silva',
+      conteudo: '<p>Iga Swiatek é a rainha de Roland Garros, vencendo seu quarto título seguido.</p><p>Sua consistência e topspin imparável a tornam imbatível no saibro.</p>',
+      imageGradient: 'linear-gradient(135deg, #f093fb, #f5576c)'
+    },
+    {
+      id: 4,
+      slug: 'djokovic-avanca-wimbledon-lesao',
+      titulo: 'Djokovic Avança em Wimbledon Apesar de Lesão',
+      resumo: 'Sérvio supera adversário em partida tensa nas oitavas.',
+      categoria: 'Jogadores',
+      data: '2024-07-09',
+      autor: 'Pedro Oliveira',
+      conteudo: '<p>Novak Djokovic jogou com dor, mas avançou. Ele enfrenta Holger Rune nas quartas.</p><p>O tenista de 37 anos busca seu 25º Grand Slam.</p>',
+      imageGradient: 'linear-gradient(135deg, #4facfe, #00f2fe)'
+    },
+    {
+      id: 5,
+      slug: 'nadal-anuncia-aposentadoria',
+      titulo: 'Rafael Nadal Anuncia Aposentadoria do Tênis Profissional',
+      resumo: 'Rei do saibro pendura a raquete após Davis Cup.',
+      categoria: 'Jogadores',
+      data: '2024-11-19',
+      autor: 'Ana Costa',
+      conteudo: '<p>Rafael Nadal se despediu das quadras com lágrimas e aplausos na Davis Cup.</p><p>22 Grand Slams e lenda eterna do esporte.</p>',
+      imageGradient: 'linear-gradient(135deg, #fa709a, #fee140)'
+    },
+    {
+      id: 6,
+      slug: 'babolat-pure-aero-rafa',
+      titulo: 'Babolat Lança Pure Aero Rafa Edição Especial',
+      resumo: 'Nova raquete inspirada na lenda Nadal.',
+      categoria: 'Produtos',
+      data: '2024-11-20',
+      autor: 'Lucas Mendes',
+      conteudo: '<p>A Babolat lança a Pure Aero Rafa, com design único e tecnologia spin avançada.</p><p>Ideal para jogadores agressivos de fundo de quadra.</p>',
+      imageGradient: 'linear-gradient(135deg, #a8edea, #fed6e3)'
+    },
+    {
+      id: 7,
+      slug: 'nike-tenis-alcaraz',
+      titulo: 'Nike Apresenta Novo Tênis de Carlos Alcaraz',
+      resumo: 'Modelo exclusivo para o espanhol com amortecimento superior.',
+      categoria: 'Produtos',
+      data: '2024-10-15',
+      autor: 'Maria Santos',
+      conteudo: '<p>O novo Nike Alcaraz 2 oferece grip excepcional e leveza para movimentos rápidos.</p><p>Disponível em cores vibrantes.</p>',
+      imageGradient: 'linear-gradient(135deg, #ffecd2, #fcb69f)'
+    },
+    {
+      id: 8,
+      slug: 'sinner-ranking-1-atp',
+      titulo: 'Sinner Assume Liderança do Ranking ATP',
+      resumo: 'Italiano ultrapassa Alcaraz após Masters 1000.',
+      categoria: 'Rankings',
+      data: '2024-11-11',
+      autor: 'João Silva',
+      conteudo: '<p>Jannik Sinner é o novo número 1 do mundo, consolidando sua dominância.</p><p>Primeiro italiano no topo histórico.</p>',
+      imageGradient: 'linear-gradient(135deg, #d299c2, #fef9d7)'
+    },
+    {
+      id: 9,
+      slug: 'pre-via-indian-wells-2025',
+      titulo: 'Prévia do Indian Wells 2025: Favoritos e Apostas',
+      resumo: 'Torneio Masters 1000 promete grandes duelos no deserto.',
+      categoria: 'Torneios',
+      data: '2025-03-01',
+      autor: 'Pedro Oliveira',
+      conteudo: '<p>Sinner defende título, Alcaraz busca revanche. Cuidado com surpresas de jovens promessas.</p><p>Superfície dura rápida.</p>',
+      imageGradient: 'linear-gradient(135deg, #f6d365, #fda085)'
+    },
+    {
+      id: 10,
+      slug: 'gauff-defende-us-open',
+      titulo: 'Coco Gauff Defende Título no US Open 2024',
+      resumo: 'Americana avança às semifinais em Nova York.',
+      categoria: 'Jogadores',
+      data: '2024-09-05',
+      autor: 'Ana Costa',
+      conteudo: '<p>Cori Gauff mostra maturidade em quadra dura, buscando bicampeonato.</p><p>Enfrenta Sabalenka na semi.</p>',
+      imageGradient: 'linear-gradient(135deg, #a1c4fd, #c2e9fb)'
+    },
+    {
+      id: 11,
+      slug: 'wilson-pro-staff-v14',
+      titulo: 'Wilson Lança Pro Staff v14: A Raquete dos Campeões',
+      resumo: 'Modelo usado por Federer e agora Djokovic.',
+      categoria: 'Produtos',
+      data: '2024-09-10',
+      autor: 'Lucas Mendes',
+      conteudo: '<p>Pro Staff v14 com controle máximo e sensação clássica atualizada.</p><p>Para jogadores de precisão.</p>',
+      imageGradient: 'linear-gradient(135deg, #ff9a9e, #fecfef)'
+    },
+    {
+      id: 12,
+      slug: 'atp-finals-2024-turim',
+      titulo: 'ATP Finals 2024 em Turim: Sinner Brilha em Casa',
+      resumo: 'Italiano favorito no torneio dos melhores do ano.',
+      categoria: 'Torneios',
+      data: '2024-11-12',
+      autor: 'João Silva',
+      conteudo: '<p>Sinner lidera grupo com vitórias convincentes. Semifinais definidas.</p><p>Evento indoor de alto nível.</p>',
+      imageGradient: 'linear-gradient(135deg, #a18cd1, #fbc2eb)'
+    }
+  ]
+
+  return Response.json(noticias)
+}
+FILEEOF
+
+# 15. src/app/api/jogadores/route.js
+cat << 'FILEEOF' > src/app/api/jogadores/route.js
+export async function GET() {
+  const jogadores = [
+    {
+      id: 1,
+      nome: 'Jannik Sinner',
+      pais: 'ITA',
+      ranking: 1,
+      idade: 23,
+      estilo: 'Agressivo de fundo',
+      imageGradient: 'linear-gradient(135deg, #ff6b6b, #4ecdc4)'
+    },
+    {
+      id: 2,
+      nome: 'Carlos Alcaraz',
+      pais: 'ESP',
+      ranking: 2,
+      idade: 21,
+      estilo: 'Versátil e explosivo',
+      imageGradient: 'linear-gradient(135deg, #667eea, #764ba2)'
+    },
+    {
+      id: 3,
+      nome: 'Novak Djokovic',
+      pais: 'SRB',
+      ranking: 4,
+      idade: 37,
+      estilo: 'Defensivo completo',
+      imageGradient: 'linear-gradient(135deg, #4facfe, #00f2fe)'
+    },
+    {
+      id: 4,
+      nome: 'Iga Swiatek',
+      pais: 'POL',
+      ranking: 1,
+      idade: 23,
+      estilo: 'Domínio no saibro',
+      imageGradient: 'linear-gradient(135deg, #f093fb, #f5576c)'
+    },
+    {
+      id: 5,
+      nome: 'Cori Gauff',
+      pais: 'USA',
+      ranking: 3,
+      idade: 20,
+      estilo: 'Rápida e agressiva',
+      imageGradient: 'linear-gradient(135deg, #fa709a, #fee140)'
+    },
+    {
+      id: 6,
+      nome: 'Rafael Nadal',
+      pais: 'ESP',
+      ranking: 600,
+      idade: 38,
+      estilo: 'Rei do saibro',
+      imageGradient: 'linear-gradient(135deg, #a8edea, #fed6e3)'
+    },
+    {
+      id: 7,
+      nome: 'Roger Federer',
+      pais: 'SUI',
+      ranking: 2000,
+      idade: 43,
+      estilo: 'Elegância e precisão',
+      imageGradient: 'linear-gradient(135deg, #ffecd2, #fcb69f)'
+    },
+    {
+      id: 8,
+      nome: 'Serena Williams',
+      pais: 'USA',
+      ranking: 1000,
+      idade: 43,
+      estilo: 'Poder puro',
+      imageGradient: 'linear-gradient(135deg, #d299c2, #fef9d7)'
+    },
+    {
+      id: 9,
+      nome: 'João Fonseca',
+      pais: 'BRA',
+      ranking: 166,
+      idade: 17,
+      estilo: 'Promessa brasileira',
+      imageGradient: 'linear-gradient(135deg, #009c3b, #ffdf00)'
+    }
+  ]
+
+  return Response.json(jogadores)
+}
+FILEEOF
+
+# 16. src/app/api/torneios/route.js
+cat << 'FILEEOF' > src/app/api/torneios/route.js
+export async function GET() {
+  const torneios = [
+    {
+      id: 1,
+      nome: 'Australian Open',
+      status: 'encerrado',
+      dataInicio: '2024-01-14',
+      dataFim: '2024-01-28',
+      superficie: 'Dura',
+      campeao: 'Jannik Sinner'
+    },
+    {
+      id: 2,
+      nome: 'Roland Garros',
+      status: 'encerrado',
+      dataInicio: '2024-05-26',
+      dataFim: '2024-06-09',
+      superficie: 'Saibro',
+      campeao: 'Carlos Alcaraz'
+    },
+    {
+      id: 3,
+      nome: 'Wimbledon',
+      status: 'encerrado',
+      dataInicio: '2024-06-01',
+      dataFim: '2024-07-14',
+      superficie: 'Grama',
+      campeao: 'Jannik Sinner'
+    },
+    {
+      id: 4,
+      nome: 'US Open',
+      status: 'encerrado',
+      dataInicio: '2024-08-26',
+      dataFim: '2024-09-08',
+      superficie: 'Dura',
+      campeao: 'Jannik Sinner'
+    },
+    {
+      id: 5,
+      nome: 'Indian Wells',
+      status: 'proximo',
+      dataInicio: '2025-03-06',
+      dataFim: '2025-03-16',
+      superficie: 'Dura',
+      campeao: 'Daniil Medvedev'
+    },
+    {
+      id: 6,
+      nome: 'Miami Open',
+      status: 'proximo',
+      dataInicio: '2025-03-20',
+      dataFim: '2025-03-30',
+      superficie: 'Dura',
+      campeao: 'Novak Djokovic'
+    },
+    {
+      id: 7,
+      nome: 'Monte Carlo',
+      status: 'proximo',
+      dataInicio: '2025-04-06',
+      dataFim: '2025-04-13',
+      superficie: 'Saibro',
+      campeao: 'Stefanos Tsitsipas'
+    },
+    {
+      id: 8,
+      nome: 'Madrid Open',
+      status: 'proximo',
+      dataInicio: '2025-04-27',
+      dataFim: '2025-05-04',
+      superficie: 'Saibro',
+      campeao: 'Carlos Alcaraz'
+    },
+    {
+      id: 9,
+      nome: 'Roma Open',
+      status: 'proximo',
+      dataInicio: '2025-05-11',
+      dataFim: '2025-05-18',
+      superficie: 'Saibro',
+      campeao: 'Alexander Zverev'
+    },
+    {
+      id: 10,
+      nome: 'Canada Open',
+      status: 'proximo',
+      dataInicio: '2025-08-04',
+      dataFim: '2025-08-11',
+      superficie: 'Dura',
+      campeao: 'Novak Djokovic'
+    }
+  ]
+
+  return Response.json(torneios)
+}
+FILEEOF
+
+# 17. src/app/api/rankings/route.js
+cat << 'FILEEOF' > src/app/api/rankings/route.js
+export async function GET() {
+  const data = {
+    rankingATP: [
+      { posicao: 1, nome: 'Jannik Sinner', pais: 'ITA', pontos: 11490, variacao: 1 },
+      { posicao: 2, nome: 'Carlos Alcaraz', pais: 'ESP', pontos: 9630, variacao: -1 },
+      { posicao: 3, nome: 'Alexander Zverev', pais: 'GER', pontos: 7315, variacao: 2 },
+      { posicao: 4, nome: 'Novak Djokovic', pais: 'SRB', pontos: 5040, variacao: 0 },
+      { posicao: 5, nome: 'Daniil Medvedev', pais: 'RUS', pontos: 4670, variacao: -2 },
+      { posicao: 6, nome: 'Andrey Rublev', pais: 'RUS', pontos: 4305, variacao: 1 },
+      { posicao: 7, nome: 'Casper Ruud', pais: 'NOR', pontos: 4215, variacao: -1 },
+      { posicao: 8, nome: 'Alex de Minaur', pais: 'AUS', pontos: 3930, variacao: 3 },
+      { posicao: 9, nome: 'Grigor Dimitrov', pais: 'BUL', pontos: 3755, variacao: 0 },
+      { posicao: 10, nome: 'Taylor Fritz', pais: 'USA', pontos: 3630, variacao: -1 }
+    ],
+    rankingWTA: [
+      { posicao: 1, nome: 'Iga Swiatek', pais: 'POL', pontos: 10735, variacao: 0 },
+      { posicao: 2, nome: 'Aryna Sabalenka', pais: 'BLR', pontos: 8878, variacao: 1 },
+      { posicao: 3, nome: 'Cori Gauff', pais: 'USA', pontos: 6696, variacao: -1 },
+      { posicao: 4, nome: 'Jasmine Paolini', pais: 'ITA', pontos: 6051, variacao: 5 },
+      { posicao: 5, nome: 'Qianwen Zheng', pais: 'CHN', pontos: 4882, variacao: 2 }
+    ]
+  }
+
+  return Response.json(data)
+}
+FILEEOF
+
+# 18. src/app/api/produtos/route.js
+cat << 'FILEEOF' > src/app/api/produtos/route.js
+export async function GET() {
+  const produtos = [
+    {
+      id: 1,
+      nome: 'Pure Aero 98',
+      marca: 'Babolat',
+      preco: 1299,
+      descricao: 'Raquete para spin máximo, usada por Nadal.',
+      imageGradient: 'linear-gradient(135deg, #a8edea, #fed6e3)'
+    },
+    {
+      id: 2,
+      nome: 'Pro Staff 97 v14',
+      marca: 'Wilson',
+      preco: 1399,
+      descricao: 'Controle e precisão para avançados.',
+      imageGradient: 'linear-gradient(135deg, #ff9a9e, #fecfef)'
+    },
+    {
+      id: 3,
+      nome: 'Speed Pro',
+      marca: 'Head',
+      preco: 1199,
+      descricao: 'Leve e rápida, para contra-ataque.',
+      imageGradient: 'linear-gradient(135deg, #a1c4fd, #c2e9fb)'
+    },
+    {
+      id: 4,
+      nome: 'Ezone 98',
+      marca: 'Yonex',
+      preco: 1249,
+      descricao: 'Potência e conforto excepcionais.',
+      imageGradient: 'linear-gradient(135deg, #ffecd2, #fcb69f)'
+    },
+    {
+      id: 5,
+      nome: 'Vapor 11',
+      marca: 'Nike',
+      preco: 899,
+      descricao: 'Tênis leve para velocidade.',
+      imageGradient: 'linear-gradient(135deg, #667eea, #764ba2)'
+    },
+    {
+      id: 6,
+      nome: 'Barricade',
+      marca: 'Adidas',
+      preco: 949,
+      descricao: 'Estabilidade para saibro.',
+      imageGradient: 'linear-gradient(135deg, #f093fb, #f5576c)'
+    },
+    {
+      id: 7,
+      nome: 'Gel Resolution',
+      marca: 'Asics',
+      preco: 999,
+      descricao: 'Amortecimento superior.',
+      imageGradient: 'linear-gradient(135deg, #4facfe, #00f2fe)'
+    },
+    {
+      id: 8,
+      nome: 'Blade 98',
+      marca: 'Wilson',
+      preco: 1349,
+      descricao: 'Sensação conectada à bola.',
+      imageGradient: 'linear-gradient(135deg, #fa709a, #fee140)'
+    },
+    {
+      id: 9,
+      nome: 'Prestige Pro',
+      marca: 'Head',
+      preco: 1269,
+      descricao: 'Clássica para controle.',
+      imageGradient: 'linear-gradient(135deg, #f6d365, #fda085)'
+    },
+    {
+      id: 10,
+      nome: 'VCore Pro',
+      marca: 'Yonex',
+      preco: 1229,
+      descricao: 'Spin e potência balanceados.',
+      imageGradient: 'linear-gradient(135deg, #a18cd1, #fbc2eb)'
+    }
+  ]
+
+  return Response.json(produtos)
+}
+FILEEOF
+
+# 19. src/components/Header.js
+cat << 'FILEEOF' > src/components/Header.js
+'use client'
+
+import { useState } from 'react'
+
+export default function Header() {
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  return (
+    <header className="header">
+      <div className="container">
+        <a href="/" className="logo">MatchPoint</a>
+        <nav className={`nav ${mobileOpen ? 'active' : ''}`}>
+          <a href="/">Home</a>
+          <a href="/jogadores">Jogadores</a>
+          <a href="/torneios">Torneios</a>
+          <a href="/rankings">Rankings</a>
+          <a href="/produtos">Produtos</a>
+        </nav>
+        <div className="hamburger" onClick={() => setMobileOpen(!mobileOpen)}>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+    </header>
+  )
+}
+FILEEOF
+
+# 20. src/components/Footer.js
+cat << 'FILEEOF' > src/components/Footer.js
+export default function Footer() {
+  return (
+    <footer className="footer">
+      <div className="container">
+        <div>
+          <a href="/" className="logo">MatchPoint</a>
+          <p>Sua fonte definitiva de notícias do tênis</p>
+        </div>
+        <div>
+          <h4>Links Rápidos</h4>
+          <ul style={{listStyle:'none', padding:0}}>
+            <li><a href="/jogadores" style={{color:'inherit', textDecoration:'none'}}>Jogadores</a></li>
+            <li><a href="/torneios" style={{color:'inherit', textDecoration:'none'}}>Torneios</a></li>
+            <li><a href="/produtos" style={{color:'inherit', textDecoration:'none'}}>Produtos</a></li>
+            <li><a href="/rankings" style={{color:'inherit', textDecoration:'none'}}>Rankings</a></li>
+          </ul>
+        </div>
+        <div className="newsletter">
+          <input placeholder="Digite seu email" />
+          <button>Inscrever-se</button>
+        </div>
+      </div>
+      <p style={{textAlign:'center', marginTop:'2rem', color:'var(--text-secondary)', padding: '0 1rem'}}>&copy; 2024 MatchPoint Tennis News. Todos os direitos reservados.</p>
+    </footer>
+  )
+}
+FILEEOF
+
+# 21. src/components/NewsCard.js
+cat << 'FILEEOF' > src/components/NewsCard.js
+import Link from 'next/link'
+
+export default function NewsCard({ noticia, index }) {
+  return (
+    <Link href={`/noticia/${noticia.slug}`} className="card" style={{animationDelay: `${0.1 * (index + 1)}s`}}>
+      <div 
+        className="card-image" 
+        style={{ backgroundImage: noticia.imageGradient }}
+      />
+      <div className="card-content">
+        <span className={`tag tag-${noticia.categoria.toLowerCase()}`}>{noticia.categoria}</span>
+        <h3>{noticia.titulo}</h3>
+        <p>{noticia.resumo}</p>
+        <span style={{color:'var(--text-secondary)', fontSize:'0.9rem'}}>{noticia.data}</span>
+      </div>
+    </Link>
+  )
+}
+FILEEOF
+
+# 22. src/components/PlayerCard.js
+cat << 'FILEEOF' > src/components/PlayerCard.js
+export default function PlayerCard({ jogador, index }) {
+  return (
+    <div className="card" style={{animationDelay: `${0.1 * (index + 1)}s`}}>
+      <div 
+        className="player-image" 
+        style={{ backgroundImage: jogador.imageGradient }}
+      />
+      <div className="card-content">
+        <h3>{jogador.nome}</h3>
+        <p><strong>País:</strong> {jogador.pais}</p>
+        <p><strong>Ranking:</strong> #{jogador.ranking}</p>
+        <p><strong>Idade:</strong> {jogador.idade} anos</p>
+        <p><strong>Estilo:</strong> {jogador.estilo}</p>
+      </div>
+    </div>
+  )
+}
+FILEEOF
+
+# 23. src/components/TournamentCard.js
+cat << 'FILEEOF' > src/components/TournamentCard.js
+export default function TournamentCard({ torneio, index }) {
+  const statusClass = `status status-${torneio.status}`
+  const statusText = torneio.status.replace('-', ' ')
+
+  return (
+    <div className="card" style={{animationDelay: `${0.1 * (index + 1)}s`}}>
+      <div 
+        className="tournament-header" 
+        style={{ backgroundImage: 'linear-gradient(135deg, var(--primary), #4caf50)' }}
+      />
+      <div className="card-content">
+        <h3>{torneio.nome}</h3>
+        <span className={statusClass}>{statusText}</span>
+        <p><strong>Datas:</strong> {torneio.dataInicio} a {torneio.dataFim}</p>
+        <p><strong>Superfície:</strong> {torneio.superficie}</p>
+        <p><strong>Campeão:</strong> {torneio.campeao}</p>
+      </div>
+    </div>
+  )
+}
+FILEEOF
+
+# 24. src/components/ProductCard.js
+cat << 'FILEEOF' > src/components/ProductCard.js
+export default function ProductCard({ produto, index }) {
+  return (
+    <div className="card" style={{animationDelay: `${0.1 * (index + 1)}s`}}>
+      <div 
+        className="product-image" 
+        style={{ backgroundImage: produto.imageGradient }}
+      />
+      <div className="card-content">
+        <span className="tag tag-produtos">Produto</span>
+        <h3>{produto.nome}</h3>
+        <p className="preco">R$ {produto.preco.toLocaleString()}</p>
+        <p>{produto.descricao}</p>
+        <p style={{color:'var(--text-secondary)', fontSize:'0.9rem'}}><strong>Marca:</strong> {produto.marca}</p>
+      </div>
+    </div>
+  )
+}
+FILEEOF
+
+# Instalar dependências
+echo "Instalando dependências..."
+npm install
+
+# Configurar Git?
+echo "Deseja configurar Git e fazer o commit inicial? (y/n):"
+read -r resposta
+echo
+
+if [[ "$resposta" =~ ^[Yy]$ ]]; then
+  git init
+  git add .
+  git commit -m "Projeto MatchPoint Tennis News inicial - pronto para Vercel"
+  echo "Git configurado com commit inicial!"
+fi
+
+echo "✅ Projeto MatchPoint Tennis News criado com sucesso!"
+echo "📁 Diretório: $PROJECT_DIR"
+echo "🚀 Para rodar localmente: cd $PROJECT_DIR && npm run dev"
+echo "☁️  Para deploy na Vercel: vercel --prod"
+echo "🌐 Acesse http://localhost:3000 após iniciar. Sem erros 404 no deploy!"
+
+cd ..
